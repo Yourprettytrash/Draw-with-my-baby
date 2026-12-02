@@ -1,0 +1,2038 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nuestra Pizarra Pro Vectorial</title>
+    
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+
+    <style>
+        body { 
+            margin: 0; 
+            padding: 0; 
+            background-color: #121212; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+            justify-content: flex-start; 
+            min-height: 100vh; 
+            color: white; 
+            font-family: sans-serif; 
+            overflow-x: hidden; 
+            padding-top: 6px; 
+        }
+        
+        .panel-control { 
+            display: flex; 
+            flex-direction: column; 
+            background-color: #1e1e1e; 
+            padding: 8px; 
+            border-radius: 14px; 
+            width: 95vw; 
+            max-width: 380px; 
+            gap: 5px; 
+            box-shadow: 0px 4px 20px rgba(0,0,0,0.6); 
+            margin-bottom: 6px; 
+            box-sizing: border-box; 
+            border: 1px solid #2d2d2d; 
+        }
+        
+        .fila { 
+            display: flex; 
+            gap: 4px; 
+            justify-content: space-between; 
+            align-items: center; 
+            width: 100%; 
+        }
+        
+        .fila-colores-rapida { 
+            display: flex; 
+            gap: 8px; 
+            align-items: center; 
+            width: 100%; 
+            background: #151515; 
+            padding: 5px 10px; 
+            border-radius: 8px; 
+            box-sizing: border-box; 
+        }
+        
+        .color-rapido { 
+            width: 22px; 
+            height: 22px; 
+            border-radius: 50%; 
+            border: 1.5px solid rgba(255,255,255,0.2); 
+            cursor: pointer; 
+            transition: transform 0.1s; 
+            position: relative; 
+        }
+        
+        .preview-actual-contenedor { 
+            display: flex; 
+            align-items: center; 
+            gap: 4px; 
+            font-size: 10px; 
+            font-weight: bold; 
+            color: #888; 
+            margin-left: auto; 
+        }
+        
+        #vista-color-actual { 
+            width: 16px; 
+            height: 16px; 
+            border-radius: 50%; 
+            border: 1.5px solid white; 
+            background-color: #000000; 
+            box-shadow: 0 0 4px rgba(255,255,255,0.3); 
+        }
+        
+        .btn-paleta-trigger { 
+            background: linear-gradient(45deg, #ff4a5a, #ff9500); 
+            border: none; 
+            color: white; 
+            font-size: 10px; 
+            padding: 5px 10px; 
+            border-radius: 6px; 
+            font-weight: bold; 
+            cursor: pointer; 
+            text-transform: uppercase; 
+        }
+
+        .color-rapido.activo, .bloque-color-matrix.activo { 
+            border: 2px solid #ffffff !important; 
+            outline: 1.5px solid #000000; 
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.8); 
+            transform: scale(1.15); 
+            z-index: 5; 
+        }
+
+        .btn { 
+            background-color: #2d2d2d; 
+            border: 1px solid #444; 
+            color: #ccc; 
+            padding: 6px 3px; 
+            border-radius: 6px; 
+            font-size: 9.5px; 
+            cursor: pointer; 
+            flex: 1; 
+            text-align: center; 
+            font-weight: bold; 
+            text-transform: uppercase; 
+        }
+        
+        .btn.activo { 
+            background-color: #ff4a5a; 
+            border-color: #ff4a5a; 
+            color: white; 
+        }
+        
+        .btn-rojo { 
+            background-color: #3a1a1a; 
+            border-color: #632222; 
+            color: #ff6b6b; 
+        }
+        
+        .btn-verde { 
+            background-color: #1a3a22; 
+            border-color: #226330; 
+            color: #6bff84; 
+        }
+
+        label { 
+            font-size: 11px; 
+            color: #aaa; 
+            min-width: 45px; 
+        }
+        
+        input[type="range"] { 
+            flex: 1; 
+            accent-color: #ff4a5a; 
+            height: 4px; 
+        }
+        
+        .num-val { 
+            font-size: 11px; 
+            color: #ff4a5a; 
+            min-width: 25px; 
+            text-align: right; 
+        }
+
+        .contenedor-lienzo { 
+            width: 95vw; 
+            max-width: 380px; 
+            height: 460px; 
+            border: 3px solid #ff4a5a; 
+            border-radius: 14px; 
+            overflow: hidden; 
+            background-color: #ffffff; 
+            position: relative; 
+            box-shadow: 0px 10px 30px rgba(0,0,0,0.7); 
+        }
+        
+        canvas { 
+            background-color: #ffffff; 
+            touch-action: none; 
+            display: block; 
+            width: 100%;
+            height: 100%;
+        }
+
+        #ventana-lupa { 
+            position: absolute; 
+            width: 70px; 
+            height: 70px; 
+            border-radius: 50%; 
+            border: 2.5px solid #ff4a5a; 
+            background-color: #fff; 
+            box-shadow: 0 6px 15px rgba(0,0,0,0.5); 
+            display: none; 
+            pointer-events: none; 
+            overflow: hidden; 
+            z-index: 80; 
+        }
+        
+        .modal-paleta-avanzada { 
+            position: absolute; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            background-color: rgba(20,20,20,0.95); 
+            z-index: 20; 
+            display: none; 
+            flex-direction: column; 
+            padding: 12px; 
+            box-sizing: border-box; 
+        }
+        
+        .modal-header { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            margin-bottom: 10px; 
+            border-bottom: 1px solid #333; 
+            padding-bottom: 6px; 
+        }
+        
+        .modal-header span { 
+            font-size: 12px; 
+            font-weight: bold; 
+            color: #ff4a5a; 
+            text-transform: uppercase; 
+            letter-spacing: 1px; 
+        }
+        
+        .btn-cerrar-modal { 
+            background: #333; 
+            border: 1px solid #555; 
+            color: white; 
+            border-radius: 4px; 
+            padding: 2px 8px; 
+            font-size: 11px; 
+            cursor: pointer; 
+        }
+        
+        .grid-matrix-colores { 
+            display: grid; 
+            grid-template-columns: repeat(10, 1fr); 
+            gap: 2.5px; 
+            width: 100%; 
+            flex: 1; 
+            background: #000; 
+            padding: 4px; 
+            border-radius: 6px; 
+            box-sizing: border-box; 
+            align-items: center; 
+        }
+        
+        .bloque-color-matrix { 
+            width: 100%; 
+            height: 100%; 
+            min-height: 30px; 
+            cursor: pointer; 
+            border: 1px solid rgba(0,0,0,0.4); 
+            box-sizing: border-box; 
+            transition: transform 0.1s; 
+            border-radius: 3px; 
+        }
+    
+        /* ===== TEMA VISUAL PRO ===== */
+        body {
+            background: radial-gradient(1200px 600px at 50% -10%, #3a1230 0%, #151322 45%, #0b0b12 100%);
+            background-attachment: fixed;
+        }
+        .titulo {
+            margin: 2px 0 6px;
+            font-size: 14px;
+            font-weight: 800;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            background: linear-gradient(90deg, #ff4a5a, #ff9500, #ffd60a);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .panel-control {
+            background: rgba(30, 30, 40, 0.72);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        }
+        .btn {
+            background: linear-gradient(180deg, #34343f, #26262f);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            transition: transform 0.12s, box-shadow 0.2s, background 0.2s;
+        }
+        .btn:active { transform: scale(0.94); }
+        .btn.activo {
+            background: linear-gradient(135deg, #ff4a5a, #ff7a45);
+            border-color: transparent;
+            box-shadow: 0 0 12px rgba(255, 74, 90, 0.65);
+        }
+        .btn.btn-rojo { background: linear-gradient(180deg, #4a1f24, #341518); border-color: #7a2a2a; color: #ff7b7b; }
+        .btn.btn-verde { background: linear-gradient(180deg, #1f4a2b, #153420); border-color: #2a7a40; color: #6bff84; }
+        .color-rapido { box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5); }
+        .color-rapido:active { transform: scale(0.85); }
+        .contenedor-lienzo {
+            border: 3px solid transparent;
+            background: linear-gradient(#fff, #fff) padding-box,
+                        linear-gradient(135deg, #ff4a5a, #ff9500, #5ac8fa, #af52de) border-box;
+            box-shadow: 0 0 30px rgba(255, 74, 90, 0.25), 0 12px 36px rgba(0, 0, 0, 0.7);
+        }
+        .confeti {
+            position: fixed;
+            top: -16px;
+            width: 8px;
+            height: 14px;
+            border-radius: 2px;
+            z-index: 10000;
+            animation: caer linear forwards;
+        }
+        @keyframes caer { to { transform: translateY(110vh) rotate(720deg); } }
+    
+        /* ===== SALAS / AVISOS / REACCIONES ===== */
+        #lobby {
+            display: none;
+            position: fixed;
+            top: 0; left: 0;
+            width: 100vw; height: 100vh;
+            z-index: 20000;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(900px 500px at 50% 0%, #3a1230, #0b0b12);
+        }
+        .lobby-caja {
+            width: 86vw;
+            max-width: 340px;
+            padding: 22px 18px;
+            text-align: center;
+            border-radius: 18px;
+            background: rgba(30, 30, 40, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+        }
+        .lobby-caja h2 {
+            margin: 0 0 6px;
+            font-size: 20px;
+            background: linear-gradient(90deg, #ff4a5a, #ff9500, #ffd60a);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .lobby-caja p { font-size: 12px; color: #aaa; margin: 0 0 14px; }
+        .lobby-btn { display: block; width: 100%; flex: none; padding: 12px; font-size: 12px; margin: 5px 0; }
+        .lobby-o { color: #777; font-size: 11px; margin: 10px 0 8px; }
+        #input-sala {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 11px;
+            margin-bottom: 6px;
+            border-radius: 10px;
+            border: 1px solid #444;
+            background: #151515;
+            color: #fff;
+            text-align: center;
+            font-size: 18px;
+            letter-spacing: 6px;
+            text-transform: uppercase;
+        }
+        .chip-sala {
+            flex: 1.6;
+            font-size: 11px;
+            font-weight: bold;
+            color: #ffcc00;
+            padding-left: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .btn.btn-reaccion { font-size: 17px; padding: 3px 2px; text-transform: none; }
+        .aviso {
+            position: fixed;
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            max-width: 88vw;
+            padding: 10px 16px;
+            border-radius: 20px;
+            background: rgba(20, 20, 30, 0.94);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #fff;
+            font-size: 13px;
+            z-index: 30000;
+            word-break: break-all;
+            animation: aviso-in 0.25s ease-out;
+        }
+        @keyframes aviso-in { from { opacity: 0; transform: translateX(-50%) translateY(10px); } }
+        .reaccion {
+            position: absolute;
+            bottom: -10px;
+            z-index: 60;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            pointer-events: none;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+            animation: subir 2.6s ease-out forwards;
+        }
+        .reaccion-tag {
+            margin-top: 2px;
+            padding: 1px 5px;
+            border-radius: 8px;
+            background: rgba(20, 20, 30, 0.8);
+            color: #fff;
+            font-size: 9px;
+            font-weight: bold;
+        }
+        @keyframes subir {
+            0%   { transform: translateY(0) scale(0.6); opacity: 0; }
+            12%  { transform: translateY(-30px) scale(1.15); opacity: 1; }
+            100% { transform: translateY(-440px) translateX(18px) scale(1); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+    <div class="titulo">✨ Nuestra Pizarra ✨</div>
+
+    <div id="lobby">
+        <div class="lobby-caja">
+            <h2>🎨 Nuestra Pizarra</h2>
+            <p>Crea una sala nueva o entra con el código que te compartieron.</p>
+            <button class="btn lobby-btn" onclick="crearSala()">➕ Crear sala nueva</button>
+            <button class="btn lobby-btn" id="btn-volver-sala" style="display:none;"></button>
+            <div class="lobby-o">— o —</div>
+            <input type="text" id="input-sala" maxlength="8" placeholder="CÓDIGO" autocapitalize="characters" autocomplete="off">
+            <button class="btn lobby-btn" onclick="unirseSala()">🚪 Unirme a la sala</button>
+        </div>
+    </div>
+
+    <div class="panel-control">
+        <div class="fila" id="fila-sala">
+            <span id="chip-sala" class="chip-sala">🏠 Sala</span>
+            <button class="btn" onclick="invitar()" style="flex:0.8">🔗 Invitar</button>
+            <button class="btn" onclick="salirSala()" style="flex:0.6">🚪 Salir</button>
+        </div>
+
+        <div class="fila-colores-rapida">
+            <div class="color-rapido activo" id="rapido-#000000" style="background: #000000;" onclick="cambiarColor('#000000', this)"></div>
+            <div class="color-rapido" id="rapido-#ff3b30" style="background: #ff3b30;" onclick="cambiarColor('#ff3b30', this)"></div>
+            <div class="color-rapido" id="rapido-#4cd964" style="background: #4cd964;" onclick="cambiarColor('#4cd964', this)"></div>
+            <div class="color-rapido" id="rapido-#007aff" style="background: #007aff;" onclick="cambiarColor('#007aff', this)"></div>
+            <div class="color-rapido" id="rapido-#ffcc00" style="background: #ffcc00;" onclick="cambiarColor('#ffcc00', this)"></div>
+            
+            <div class="preview-actual-contenedor">
+                <div id="vista-color-actual"></div>
+                <button class="btn-paleta-trigger" onclick="abrirPaletaAvanzada()">🎨 Matrix</button>
+            </div>
+        </div>
+
+        <div class="fila">
+            <button class="btn activo" id="btn-normal" onclick="cambiarModo('normal')">Normal</button>
+            <button class="btn" id="btn-manga" onclick="cambiarModo('manga')">✒️ Manga</button>
+            <button class="btn" id="btn-cuadrado" onclick="cambiarModo('cuadrado')">Plano</button>
+            <button class="btn" id="btn-spray" onclick="cambiarModo('spray')">Graffiti</button>
+            <button class="btn" id="btn-neon" onclick="cambiarModo('neon')">🚨 Neon</button>
+        </div>
+
+        <div class="fila">
+            <button class="btn" id="btn-regla" onclick="cambiarModo('regla')">📏 Regla</button>
+            <button class="btn" id="btn-arcoiris" onclick="cambiarModo('arcoiris')">Arcoiris</button>
+            <button class="btn" id="btn-simetria" onclick="cambiarModo('simetria')">🪞 Espejo</button>
+            <button class="btn" id="btn-cinta" onclick="cambiarModo('cinta')">🎀 Cinta 3D</button>
+            <button class="btn" id="btn-eco" onclick="cambiarModo('eco')">👻 Eco Visual</button>
+        </div>
+
+        <div class="fila">
+            <button class="btn" id="btn-borrador" onclick="cambiarModo('borrador')">🧽 Borrar</button>
+            <button class="btn" id="btn-mover" onclick="cambiarModo('mover')">✋ Mover</button>
+            <button class="btn" id="btn-dividido" onclick="togglePantallaDividida()">🌓 Dividir</button>
+            <button class="btn" style="color:#ff4a5a;" onclick="deshacer()">↩️ Deshacer</button>
+            <button class="btn btn-rojo" onclick="limpiarLienzo()">🗑️ Limpiar</button>
+        </div>
+
+        <div class="fila">
+            <button class="btn" id="btn-circulo" onclick="cambiarModo('circulo')">⭕ Círculo</button>
+            <button class="btn" id="btn-rect" onclick="cambiarModo('rect')">▭ Rect</button>
+            <button class="btn" id="btn-flecha" onclick="cambiarModo('flecha')">➚ Flecha</button>
+            <button class="btn" id="btn-relleno" onclick="cambiarModo('relleno')">🪣 Relleno</button>
+        </div>
+
+        <div class="fila">
+            <button class="btn" id="btn-timelapse" onclick="iniciarReplay(false)">⏪ Timelapse</button>
+            <button class="btn" id="btn-video" onclick="iniciarReplay(true)">🎬 Guardar video</button>
+        </div>
+
+        <div class="fila" id="fila-reacciones">
+            <button class="btn btn-reaccion" onclick="reaccionar('❤️')">❤️</button>
+            <button class="btn btn-reaccion" onclick="reaccionar('😂')">😂</button>
+            <button class="btn btn-reaccion" onclick="reaccionar('🔥')">🔥</button>
+            <button class="btn btn-reaccion" onclick="reaccionar('👏')">👏</button>
+            <button class="btn btn-reaccion" onclick="reaccionar('😮')">😮</button>
+            <button class="btn btn-reaccion" onclick="reaccionar('🎉')">🎉</button>
+        </div>
+
+        <div class="fila">
+            <label>Grosor:</label>
+            <input type="range" id="selector-grosor" min="2" max="50" value="6">
+            <span class="num-val" id="valor-grosor">6</span>
+            <button class="btn btn-verde" onclick="descargarDibujo()" style="flex:0.3">💾</button>
+        </div>
+        
+        <div class="fila">
+            <label>Zoom:</label>
+            <input type="range" id="selector-zoom" min="5" max="40" value="10">
+            <span class="num-val" id="valor-zoom">1.0x</span>
+        </div>
+<!-- TABLERO DEL MODO ADIVINA EL DIBUJO -->
+<div id="contenedor-juego" style="background: #1e1e1e; padding: 10px; border-radius: 8px; margin: 10px 0; text-align: center; display: none;">
+    <h3 id="titulo-juego" style="color: #ffcc00; margin: 0 0 5px 0;">🎮 Modo Pictionary Activo</h3>
+    
+    <!-- Lo que ve el que dibuja -->
+    <div id="zona-dibujante" style="display: none;">
+        <p style="color: white; margin: 5px 0;">Te toca dibujar la palabra:</p>
+        <h2 id="palabra-secreta-pantalla" style="color: #00ffcc; margin: 5px 0; font-size: 24px;">---</h2>
+        <button class="btn" onclick="cambiarPalabraAlAzar()" style="background: #555;">🔄 Cambiar palabra</button>
+    </div>
+
+    <!-- Lo que ve el que adivina -->
+    <div id="zona-adivinador" style="display: none;">
+        <p style="color: white; margin: 5px 0;">¡Intenta adivinar lo que están dibujando!</p>
+        <input type="text" id="input-adivinar" placeholder="Escribe tu respuesta aquí..." style="padding: 8px; border-radius: 4px; border: none; width: 70%; max-width: 250px;">
+        <button class="btn" onclick="verificarRespuesta()" style="background: #00ffcc; color: black; font-weight: bold;">Enviar</button>
+    </div>
+</div>
+
+<!-- BOTÓN PARA ENCENDER EL JUEGO -->
+<button class="btn" id="btn-modo-juego" onclick="alternarModoJuego()" style="background: #ffcc00; color: black; font-weight: bold;">🎮 Jugar Pictionary</button>
+<div id="historial-intentos" style="background: #151515; padding: 6px; border-radius: 8px; margin-top: 6px; text-align: center; border: 1px dashed #ff4444;">
+    <span style="color: #ff6b6b; font-size: 11px; font-weight: bold; text-transform: uppercase;">❌ Intentos fallidos:</span>
+    <p id="lista-intentos" style="color: #bbb; margin: 4px 0 0 0; font-size: 13px; font-style: italic;">Ninguno aún</p>
+</div>
+
+        <div class="fila">
+            <button class="btn" id="btn-estabilizador" onclick="toggleEstabilizador()">✨ Suave</button>
+            <button class="btn" id="btn-rejilla" onclick="toggleRejilla()">🌐 Rejilla</button>
+            <button class="btn" id="btn-rol" onclick="toggleRolTest()">👤 Rol: J1</button>
+        </div>
+    </div>
+
+    <div class="contenedor-lienzo" id="contenedor">
+        <div class="modal-paleta-avanzada" id="panel-paleta-modal">
+            <div class="modal-header">
+                <span>Selección Avanzada Matrix</span>
+                <button class="btn-cerrar-modal" onclick="cerrarPaletaAvanzada()">X</button>
+            </div>
+            <div class="grid-matrix-colores" id="contenedor-grid-colores"></div>
+        </div>
+        <canvas id="pizarra"></canvas>
+        <canvas id="ventana-lupa" width="70" height="70"></canvas>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyAw01368d1CnX3ij6gFWFIrujDLnctociM",
+            authDomain: "draw-with-my-baby.firebaseapp.com",
+            databaseURL: "https://draw-with-my-baby-default-rtdb.firebaseio.com",
+            projectId: "draw-with-my-baby",
+            storageBucket: "draw-with-my-baby.firebasestorage.app",
+            messagingSenderId: "1091516623352",
+            appId: "1:1091516623352:web:5876bdbbc3cbc76ad3ce0d",
+            measurementId: "G-1RT8Q6YMGV"
+        };
+        
+        firebase.initializeApp(firebaseConfig);
+        const params0 = new URLSearchParams(window.location.search);
+        const SALA = (params0.get('sala') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+        const dbRaiz = firebase.database();
+        // Todas las rutas viven dentro de la sala: salas/CODIGO/<ruta>
+        const database = { ref: function(ruta) { return dbRaiz.ref('salas/' + (SALA || '_lobby') + '/' + ruta); } };
+        const lineasRef = database.ref('lineas_compartidas');
+
+        const canvas = document.getElementById('pizarra');
+        const ctx = canvas.getContext('2d');
+        const lupa = document.getElementById('ventana-lupa');
+        const ctxLupa = lupa.getContext('2d');
+        const selectorGrosor = document.getElementById('selector-grosor');
+        const valorGrosor = document.getElementById('valor-grosor');
+        const selectorZoom = document.getElementById('selector-zoom');
+        const valorZoom = document.getElementById('valor-zoom');
+        const panelPaletaModal = document.getElementById('panel-paleta-modal');
+        const contenedorGridColores = document.getElementById('contenedor-grid-colores');
+        const vistaColorActual = document.getElementById('vista-color-actual');
+        const contenedor = document.getElementById('contenedor');
+
+        canvas.width = contenedor.clientWidth || 350;
+        canvas.height = contenedor.clientHeight || 460;
+
+        const MODOS_FIGURA = ['circulo', 'rect', 'flecha'];
+
+        // Mundo virtual: mismas coordenadas logicas en todos los dispositivos
+        const MUNDO_W = 1000, MUNDO_H = 1200;
+        let base = 1, offX = 0, offY = 0;
+        function ajustarBase() {
+            base = Math.min(canvas.width / MUNDO_W, canvas.height / MUNDO_H);
+            offX = (canvas.width - MUNDO_W * base) / 2;
+            offY = (canvas.height - MUNDO_H * base) / 2;
+        }
+        ajustarBase();
+
+        let lineas = []; 
+        let lineaActual = null; 
+        let dibujando = false;
+        let startPoint = null; 
+        
+        let colorActual = '#000000';
+        let modoActual = 'normal';
+        let esPantallaDividida = false;
+        
+        let escalaZoom1 = 1.0;
+        let panX1 = 0;
+        let panY1 = 0;
+        
+        let escalaZoom2 = 1.0;
+        let panX2 = 0;
+        let panY2 = 0;
+        
+        let inicioPan = { x: 0, y: 0 };
+        let hueGlobal = 0;
+        let touchScreenX = 0;
+        let touchScreenY = 0;
+        let mostrarLupa = false;
+
+        let usarEstabilizador = false;
+        let mostrarRejilla = false;
+
+        let miRol = 'jugador1';
+        // Nuevas variables para el control de pellizco táctil
+        let distanciaInicial = 0;
+        let zoomInicial = 1.0;
+
+
+        function construirMatrizColores() {
+            const maticesColumnas = [0, 285, 205, 175, 130, 52, 22];
+            const nivelesLuminosidad = [92, 82, 72, 62, 50, 38, 26, 14];
+            let htmlInyeccion = "";
+            
+            for (let f = 0; f < nivelesLuminosidad.length; f++) {
+                const luz = nivelesLuminosidad[f];
+                
+                maticesColumnas.forEach(hue => {
+                    const sat = (hue === 52 || hue === 22) ? 100 : 85;
+                    const colorHsl = `hsl(${hue},${sat}%,${luz}%)`;
+                    htmlInyeccion += `<div class="bloque-color-matrix" data-color="${colorHsl}" style="background: ${colorHsl};" onclick="seleccionarColorMatrix('${colorHsl}', this)"></div>`;
+                });
+                
+                const colorGris = `hsl(0,0%,${luz}%)`;
+                htmlInyeccion += `<div class="bloque-color-matrix" data-color="${colorGris}" style="background: ${colorGris};" onclick="seleccionarColorMatrix('${colorGris}', this)"></div>`;
+                
+                const colorPizarra = `hsl(215,30%,${luz}%)`;
+                htmlInyeccion += `<div class="bloque-color-matrix" data-color="${colorPizarra}" style="background: ${colorPizarra};" onclick="seleccionarColorMatrix('${colorPizarra}', this)"></div>`;
+                
+                const colorMarina = `hsl(230,25%,${luz}%)`;
+                htmlInyeccion += `<div class="bloque-color-matrix" data-color="${colorMarina}" style="background: ${colorMarina};" onclick="seleccionarColorMatrix('${colorMarina}', this)"></div>`;
+            }
+            contenedorGridColores.innerHTML = htmlInyeccion;
+        }
+
+        function abrirPaletaAvanzada() {
+            panelPaletaModal.style.display = "flex";
+            document.querySelectorAll('.bloque-color-matrix').forEach(bloque => {
+                if (bloque.getAttribute('data-color') === colorActual) {
+                    bloque.classList.add('activo');
+                } else {
+                    bloque.classList.remove('activo');
+                }
+            });
+        }
+
+        function cerrarPaletaAvanzada() { 
+            panelPaletaModal.style.display = "none"; 
+        }
+
+        function seleccionarColorMatrix(color, elemento) { 
+            cambiarColor(color, elemento); 
+            cerrarPaletaAvanzada(); 
+        }
+
+        function cambiarColor(color, elemento) {
+            colorActual = color;
+            vistaColorActual.style.backgroundColor = color;
+            document.querySelectorAll('.color-rapido, .bloque-color-matrix').forEach(el => el.classList.remove('activo'));
+            
+            if (elemento) {
+                elemento.classList.add('activo');
+            } else {
+                const elementoRapido = document.getElementById('rapido-' + color);
+                if (elementoRapido) {
+                    elementoRapido.classList.add('activo');
+                }
+            }
+            if (modoActual === 'borrador' || modoActual === 'mover') {
+                cambiarModo('normal');
+            }
+        }
+
+        function cambiarModo(modo) {
+            if (modoActual === modo) {
+                modoActual = 'normal';
+            } else {
+                modoActual = modo;
+            }
+            document.querySelectorAll('.btn').forEach(b => b.classList.remove('activo'));
+            const btnActivo = document.getElementById('btn-' + modoActual);
+            if(btnActivo) {
+                btnActivo.classList.add('activo');
+            }
+            const interruptores = {
+                'btn-dividido': esPantallaDividida,
+                'btn-estabilizador': usarEstabilizador,
+                'btn-rejilla': mostrarRejilla,
+                'btn-timelapse': enReplay && !replayGrabando,
+                'btn-video': enReplay && replayGrabando
+            };
+            for (const id in interruptores) {
+                const b = document.getElementById(id);
+                if (b && interruptores[id]) b.classList.add('activo');
+            }
+        }
+
+        selectorGrosor.addEventListener('input', function(e) {
+            valorGrosor.textContent = e.target.value;
+        });
+
+        selectorZoom.addEventListener('input', function(e) { 
+            let zoomVal = e.target.value / 10;
+            aplicarZoom(zoomVal);
+            valorZoom.textContent = zoomVal.toFixed(1) + 'x'; 
+        });
+
+        window.addEventListener('resize', function() {
+            if (contenedor.clientWidth > 0 && contenedor.clientHeight > 0) {
+                canvas.width = contenedor.clientWidth;
+                canvas.height = contenedor.clientHeight;
+                ajustarBase();
+            }
+        });
+
+        function togglePantallaDividida() { 
+            esPantallaDividida = !esPantallaDividida; 
+            const btn = document.getElementById('btn-dividido');
+            if (btn) {
+                if (esPantallaDividida) btn.classList.add('activo');
+                else btn.classList.remove('activo');
+            }
+        }
+
+        function toggleRolTest() {
+            quitarPresencia();
+            if (miRol === 'jugador1') {
+                miRol = 'jugador2';
+                document.getElementById('btn-rol').textContent = '👤 Rol: J2';
+                selectorZoom.value = escalaZoom2 * 10;
+                valorZoom.textContent = escalaZoom2.toFixed(1) + 'x';
+            } else {
+                miRol = 'jugador1';
+                document.getElementById('btn-rol').textContent = '👤 Rol: J1';
+                selectorZoom.value = escalaZoom1 * 10;
+                valorZoom.textContent = escalaZoom1.toFixed(1) + 'x';
+            }
+        }
+const parametrosURL = new URLSearchParams(window.location.search);
+if (parametrosURL.get('p') === '2') {
+    miRol = 'jugador2';
+    document.getElementById('btn-rol').textContent = '👤 Rol: J2';
+    selectorZoom.value = escalaZoom2 * 10;
+    valorZoom.textContent = escalaZoom2.toFixed(1) + 'x';
+}
+
+        
+// ===== PRESENCIA, CAMARAS, CURSORES Y TRAZOS EN VIVO =====
+let cursores = {}, vivos = {}, cursoresSuaves = {};
+let ultimoEnvio = 0, rolPresencia = null, camTimer = null;
+
+database.ref('cursores').on('value', s => { cursores = s.val() || {}; });
+database.ref('trazos_vivos').on('value', s => { vivos = s.val() || {}; });
+
+// Camara del otro jugador (para el modo dividido)
+database.ref('camaras').on('value', s => {
+    const c = s.val() || {};
+    const o = (miRol === 'jugador1') ? 'jugador2' : 'jugador1';
+    if (!c[o]) return;
+    if (o === 'jugador1') { escalaZoom1 = c[o].z; panX1 = c[o].px * base; panY1 = c[o].py * base; }
+    else { escalaZoom2 = c[o].z; panX2 = c[o].px * base; panY2 = c[o].py * base; }
+});
+
+function camaraDe(rol) {
+    return (rol === 'jugador1')
+        ? { z: escalaZoom1, px: panX1, py: panY1 }
+        : { z: escalaZoom2, px: panX2, py: panY2 };
+}
+
+// Zoom anclado al centro de la vista
+function aplicarZoom(nuevo) {
+    if (enReplay) return;
+    const cam = camaraDe(miRol);
+    const cx = canvas.width / 2 - offX, cy = canvas.height / 2 - offY;
+    const k = nuevo / cam.z;
+    const nx = cx - (cx - cam.px) * k, ny = cy - (cy - cam.py) * k;
+    if (miRol === 'jugador1') { escalaZoom1 = nuevo; panX1 = nx; panY1 = ny; }
+    else { escalaZoom2 = nuevo; panX2 = nx; panY2 = ny; }
+    publicarCamara();
+}
+
+// La camara se publica en unidades independientes del dispositivo
+function publicarCamara() {
+    if (camTimer || enReplay) return;
+    camTimer = setTimeout(() => {
+        camTimer = null;
+        const cam = camaraDe(miRol);
+        database.ref('camaras/' + miRol).set({ z: cam.z, px: cam.px / base, py: cam.py / base });
+    }, 120);
+}
+
+function asegurarPresencia() {
+    if (rolPresencia === miRol) return;
+    rolPresencia = miRol;
+    database.ref('cursores/' + miRol).onDisconnect().remove();
+    database.ref('trazos_vivos/' + miRol).onDisconnect().remove();
+}
+
+function broadcast(pos) {
+    const t = Date.now();
+    if (t - ultimoEnvio < 60) return;
+    ultimoEnvio = t;
+    asegurarPresencia();
+    database.ref('cursores/' + miRol).set({ x: pos.x, y: pos.y, color: colorActual, dib: !!lineaActual });
+    if (lineaActual && modoActual !== 'spray' && modoActual !== 'mover') {
+        database.ref('trazos_vivos/' + miRol).set(lineaActual);
+    }
+}
+
+function quitarPresencia() {
+    database.ref('cursores/' + miRol).remove();
+    database.ref('trazos_vivos/' + miRol).remove();
+}
+
+function dibujarVivos(filtro) {
+    if (enReplay) return;
+    for (const rol in vivos) {
+        if (rol === miRol) continue;
+        const v = vivos[rol];
+        if (!v || !v.puntos || (filtro && v.jugador !== filtro)) continue;
+        if (lineas.some(l => l.id === v.id)) continue; // ya confirmado
+        dibujarLinea(v);
+    }
+}
+
+function dibujarCursoresRemotos() {
+    for (const rol in cursores) {
+        if (rol === miRol) continue;
+        const c = cursores[rol];
+        if (!c || typeof c.x !== 'number') continue;
+        const cam = camaraDe(esPantallaDividida ? rol : miRol);
+        const tx = offX + cam.px + c.x * base * cam.z;
+        const ty = offY + cam.py + c.y * base * cam.z;
+        const s = cursoresSuaves[rol] || (cursoresSuaves[rol] = { x: tx, y: ty });
+        s.x += (tx - s.x) * 0.35;
+        s.y += (ty - s.y) * 0.35;
+        const etiqueta = (rol === 'jugador1') ? 'J1' : 'J2';
+
+        ctx.save();
+        if (c.dib) {
+            ctx.globalAlpha = 0.55;
+            ctx.strokeStyle = c.color;
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(s.x, s.y, 10 + (Math.sin(Date.now() * 0.012) + 1) * 4, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+        }
+        ctx.shadowColor = 'rgba(0,0,0,0.35)';
+        ctx.shadowBlur = 6;
+        ctx.fillStyle = c.color;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.shadowBlur = 0;
+        ctx.font = 'bold 11px sans-serif';
+        const w = ctx.measureText(etiqueta).width + 12;
+        const px = s.x + 10, py = s.y - 24;
+        ctx.fillStyle = 'rgba(20,20,30,0.88)';
+        ctx.strokeStyle = c.color;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(px, py, w, 18, 9); else ctx.rect(px, py, w, 18);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(etiqueta, px + 6, py + 13);
+        ctx.restore();
+    }
+    for (const rol in cursoresSuaves) if (!cursores[rol]) delete cursoresSuaves[rol];
+}
+
+function obtenerPosicionMundo(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clienteX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clienteY = e.touches ? e.touches[0].clientY : e.clientY;
+            
+            const sX = (clienteX - rect.left) * (canvas.width / rect.width);
+            const sY = (clienteY - rect.top) * (canvas.height / rect.height);
+            
+            let pX = (miRol === 'jugador1') ? panX1 : panX2;
+            let pY = (miRol === 'jugador1') ? panY1 : panY2;
+            let zoom = (miRol === 'jugador1') ? escalaZoom1 : escalaZoom2;
+
+            return { 
+                x: (sX - offX - pX) / (base * zoom), 
+                y: (sY - offY - pY) / (base * zoom), 
+                screenX: sX, 
+                screenY: sY 
+            };
+        }
+
+        
+                function empezarDibujo(e) {
+            if (enReplay) return;
+            // DETECTAR GESTO DE 2 DEDOS (PELLIZCO)
+            if (e.touches && e.touches.length === 2) {
+                dibujando = false; lineaActual = null; const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                distanciaInicial = Math.sqrt(dx * dx + dy * dy);
+                zoomInicial = (miRol === 'jugador1') ? escalaZoom1 : escalaZoom2;
+                return;
+            }
+
+            const pos = obtenerPosicionMundo(e);
+
+            if (modoActual === 'mover') { 
+
+                dibujando = true; 
+                let pX = (miRol === 'jugador1') ? panX1 : panX2;
+                let pY = (miRol === 'jugador1') ? panY1 : panY2;
+                inicioPan.x = (e.touches ? e.touches[0].clientX : e.clientX) - pX; 
+                inicioPan.y = (e.touches ? e.touches[0].clientY : e.clientY) - pY; 
+                return; 
+            }
+            
+            if (esPantallaDividida) {
+                if (miRol === 'jugador1' && pos.screenY > canvas.height / 2) return;
+                if (miRol === 'jugador2' && pos.screenY < canvas.height / 2) return;
+            }
+            
+            if (modoActual === 'relleno') { rellenarEn(pos); return; }
+            dibujando = true;
+            startPoint = { x: pos.x, y: pos.y };
+            
+            lineaActual = { 
+                id: Math.random().toString(36).substring(2, 9),
+                puntos: [{ x: pos.x, y: pos.y }], 
+                color: colorActual, 
+                grosor: parseInt(selectorGrosor.value), 
+                modo: modoActual,
+                jugador: miRol
+            };
+            
+            if (modoActual === 'spray') {
+                emitirSprayPuntos(pos.x, pos.y);
+            }
+        }
+
+                function dibujar(e) {
+            // PROCESAR ZOOM POR PELLIZCO (2 DEDOS ACTIVOS)
+            if (e.touches && e.touches.length === 2) {
+                e.preventDefault();
+                const dx = e.touches[0].clientX - e.touches[1].clientX;
+                const dy = e.touches[0].clientY - e.touches[1].clientY;
+                const distActual = Math.sqrt(dx * dx + dy * dy);
+                
+                if (distanciaInicial > 0) {
+                    const factor = distActual / distanciaInicial;
+                    let nuevoZoom = zoomInicial * factor;
+                    
+                    // Límites de seguridad: No acercar a más de 4.0x ni alejar a menos de 0.5x
+                    nuevoZoom = Math.max(0.5, Math.min(4.0, nuevoZoom));
+                    
+                    aplicarZoom(nuevoZoom);
+                    
+                    // Sincroniza la interfaz visual y sliders de la barra superior
+                    selectorZoom.value = nuevoZoom * 10;
+                    valorZoom.textContent = nuevoZoom.toFixed(1) + 'x';
+                }
+                return;
+            }
+
+            if (!dibujando) return;
+            e.preventDefault();
+            
+            if (modoActual === 'mover') { 
+                let nX = (e.touches ? e.touches[0].clientX : e.clientX) - inicioPan.x; 
+                let nY = (e.touches ? e.touches[0].clientY : e.clientY) - inicioPan.y; 
+                
+                // CONTROL MULTI-PÉRDIDA: Evita que el lienzo sea arrastrado al infinito vacío
+                const margenLimiteX = canvas.width * 1.2;
+                const margenLimiteY = canvas.height * 1.2;
+                nX = Math.max(-margenLimiteX, Math.min(margenLimiteX, nX));
+                nY = Math.max(-margenLimiteY, Math.min(margenLimiteY, nY));
+
+                if (miRol === 'jugador1') {
+                    panX1 = nX; panY1 = nY;
+                } else {
+                    panX2 = nX; panY2 = nY;
+                }
+                publicarCamara();
+                return; 
+            }
+
+            
+            const pos = obtenerPosicionMundo(e);
+            if (esPantallaDividida) {
+                if (miRol === 'jugador1' && pos.screenY > canvas.height / 2) return;
+                if (miRol === 'jugador2' && pos.screenY < canvas.height / 2) return;
+            }
+
+            if (modoActual === 'regla' || MODOS_FIGURA.includes(modoActual)) {
+                lineaActual.puntos = [startPoint, { x: pos.x, y: pos.y }];
+            } else if (modoActual === 'spray') {
+                emitirSprayPuntos(pos.x, pos.y);
+            } else {
+                if (usarEstabilizador && lineaActual.puntos.length > 0) {
+                    var lastP = lineaActual.puntos[lineaActual.puntos.length - 1];
+                    lineaActual.puntos.push({
+                        x: lastP.x + (pos.x - lastP.x) * 0.25,
+                        y: lastP.y + (pos.y - lastP.y) * 0.25
+                    });
+                } else {
+                    lineaActual.puntos.push({ x: pos.x, y: pos.y });
+                }
+            }
+            
+            broadcast(pos);
+            touchScreenX = pos.screenX; 
+            touchScreenY = pos.screenY; 
+            mostrarLupa = (modoActual !== 'mover');
+        }
+
+        function terminarDibujo() {
+            if (dibujando) {
+                dibujando = false;
+                if (modoActual !== 'mover' && lineaActual && !figuraVacia(lineaActual)) {
+                    lineas.push(lineaActual);
+                    lineasRef.push(lineaActual);
+                }
+                lineaActual = null;
+            }
+            mostrarLupa = false;
+            quitarPresencia();
+        }
+
+                lineasRef.on('child_added', function(snapshot) {
+            var nuevaLinea = snapshot.val();
+            nuevaLinea.keyFirebase = snapshot.key; // <- Guardamos la llave única de Firebase
+            var existe = false;
+            for(var i = 0; i < lineas.length; i++) {
+                if(lineas[i].id === nuevaLinea.id) {
+                    lineas[i].keyFirebase = snapshot.key;
+                    existe = true;
+                    break;
+                }
+            }
+            if (!existe) {
+                lineas.push(nuevaLinea);
+            }
+        });
+
+        // <- NUEVO: Avisa a ambos navegadores cuando un trazo es eliminado
+        lineasRef.on('child_removed', function(snapshot) {
+            var idEliminado = snapshot.val().id;
+            lineas = lineas.filter(function(l) { return l.id !== idEliminado; });
+        });
+
+
+        lineasRef.on('value', function(snapshot) {
+            if (!snapshot.exists()) {
+                lineas = [];
+            }
+        });
+
+        function emitirSprayPuntos(x, y) {
+            const grosor = parseInt(selectorGrosor.value);
+            for (let i = 0; i < grosor * 1.5; i++) {
+                const angulo = Math.random() * Math.PI * 2;
+                const radio = Math.random() * (grosor * 1.5);
+                lineaActual.puntos.push({ x: x + Math.cos(angulo) * radio, y: y + Math.sin(angulo) * radio });
+            }
+        }
+
+        function trazoSuave(pts) {
+            ctx.moveTo(pts[0].x, pts[0].y);
+            for (let i = 1; i < pts.length - 1; i++) {
+                const mx = (pts[i].x + pts[i + 1].x) / 2;
+                const my = (pts[i].y + pts[i + 1].y) / 2;
+                ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+            }
+            const u = pts[pts.length - 1];
+            ctx.lineTo(u.x, u.y);
+        }
+
+        function ejecutarTrazoCamino(linea) {
+            ctx.beginPath();
+            if (linea.puntos.length === 1) {
+                var pSingle = linea.puntos[0];
+                ctx.moveTo(pSingle.x, pSingle.y);
+                ctx.lineTo(pSingle.x + 0.01, pSingle.y);
+            } else if (linea.modo !== 'arcoiris' && linea.puntos.length > 2) {
+                trazoSuave(linea.puntos);
+            } else {
+                linea.puntos.forEach((p, i) => {
+                    if (linea.modo === 'arcoiris') {
+                        ctx.strokeStyle = `hsl(${(hueGlobal + i * 4) % 360}, 100%, 50%)`;
+                    }
+                    if (i === 0) {
+                        ctx.moveTo(p.x, p.y);
+                    } else {
+                        ctx.lineTo(p.x, p.y);
+                    }
+                    if (linea.modo === 'arcoiris' && i > 0) { 
+                        ctx.stroke(); 
+                        ctx.beginPath(); 
+                        ctx.moveTo(p.x, p.y); 
+                    }
+                });
+            }
+            if (linea.modo !== 'arcoiris') {
+                ctx.stroke();
+            }
+        }
+
+        function dibujarLinea(linea) {
+            if (linea.modo === 'relleno') { dibujarRelleno(linea); return; }
+            if (linea.puntos.length === 0) return;
+            ctx.save();
+            ctx.lineWidth = linea.grosor;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+            ctx.strokeStyle = linea.color;
+            
+            if (linea.modo === 'borrador') {
+                ctx.strokeStyle = '#ffffff';
+            } else if (linea.modo === 'cuadrado') {
+                ctx.lineCap = 'square';
+            } else if (linea.modo === 'manga') { 
+                ctx.lineWidth = 1.5; 
+                ctx.lineCap = 'round'; 
+            } else if (linea.modo === 'neon') { 
+                const pulso = 12 + Math.sin(Date.now() * 0.012) * 6; 
+                ctx.shadowBlur = pulso; 
+                ctx.shadowColor = linea.color; 
+            } else if (linea.modo === 'spray') { 
+                ctx.fillStyle = linea.color; 
+                linea.puntos.forEach(p => ctx.fillRect(p.x, p.y, 1.2, 1.2)); 
+                ctx.restore(); 
+                return; 
+            }
+            
+            if (MODOS_FIGURA.includes(linea.modo)) {
+                dibujarFigura(linea);
+            } else if (linea.modo === 'simetria') {
+                ejecutarTrazoCamino(linea);
+                ctx.save(); 
+                ctx.translate(MUNDO_W, 0); 
+                ctx.scale(-1, 1); 
+                ejecutarTrazoCamino(linea); 
+                ctx.restore();
+            } else if (linea.modo === 'cinta') {
+                ctx.save(); 
+                ctx.translate(5, 5); 
+                ctx.strokeStyle = linea.color; 
+                ctx.globalAlpha = 0.4; 
+                ejecutarTrazoCamino(linea); 
+                ctx.restore();
+                ejecutarTrazoCamino(linea);
+            } else if (linea.modo === 'eco') {
+                for (let k = 2; k >= 0; k--) { 
+                    ctx.save(); 
+                    ctx.globalAlpha = 1.0 - (k * 0.32); 
+                    ctx.translate(-k * 5, -k * 3); 
+                    ejecutarTrazoCamino(linea); 
+                    ctx.restore(); 
+                }
+            } else {
+                ejecutarTrazoCamino(linea);
+            }
+            ctx.restore();
+        }
+
+        function bucleRender() {
+            avanzarReplay();
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            if (enReplay) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+            
+            let activeZoom = (miRol === 'jugador1') ? escalaZoom1 : escalaZoom2;
+            let activePanX = (miRol === 'jugador1') ? panX1 : panX2;
+            let activePanY = (miRol === 'jugador1') ? panY1 : panY2;
+
+            ctx.save();
+            if (esPantallaDividida) {
+                ctx.beginPath();
+                ctx.rect(0, 0, canvas.width, canvas.height / 2);
+                ctx.clip();
+            }
+            ctx.save(); 
+            let renderPanX1 = esPantallaDividida ? panX1 : activePanX;
+            let renderPanY1 = esPantallaDividida ? panY1 : activePanY;
+            let renderZoom1 = esPantallaDividida ? escalaZoom1 : activeZoom;
+            
+            ctx.translate(offX + renderPanX1, offY + renderPanY1);
+            ctx.scale(base * renderZoom1, base * renderZoom1);
+            if (mostrarRejilla) {
+                ctx.save();
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.06)';
+                ctx.lineWidth = 0.5;
+                ctx.beginPath();
+                for (var x = -2000; x < 2000; x += 20) {
+                    ctx.moveTo(x, -2000); ctx.lineTo(x, 2000);
+                }
+                for (var y = -2000; y < 2000; y += 20) {
+                    ctx.moveTo(-2000, y); ctx.lineTo(2000, y);
+                }
+                ctx.stroke();
+                ctx.restore();
+            }
+            lineasVista().forEach(function(l) { if (!esPantallaDividida || l.jugador === 'jugador1') {
+                    dibujarLinea(l);
+                }
+            });
+            if (lineaActual && (!esPantallaDividida || lineaActual.jugador === 'jugador1')) {
+                dibujarLinea(lineaActual);
+            }
+            dibujarVivos(esPantallaDividida ? 'jugador1' : null);
+            ctx.restore();
+            ctx.restore();
+
+            if (esPantallaDividida) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(0, canvas.height / 2, canvas.width, canvas.height / 2);
+                ctx.clip();
+                ctx.save(); 
+                ctx.translate(offX + panX2, offY + panY2);
+                ctx.scale(base * escalaZoom2, base * escalaZoom2);
+                if (mostrarRejilla) {
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(0, 0, 0, 0.06)';
+                    ctx.lineWidth = 0.5;
+                    ctx.beginPath();
+                    for (var x = -2000; x < 2000; x += 20) {
+                        ctx.moveTo(x, -2000); ctx.lineTo(x, 2000);
+                    }
+                    for (var y = -2000; y < 2000; y += 20) {
+                        ctx.moveTo(-2000, y); ctx.lineTo(2000, y);
+                    }
+                    ctx.stroke();
+                    ctx.restore();
+                }
+                lineasVista().forEach(function(l) { if (l.jugador === 'jugador2') {
+                        dibujarLinea(l);
+                    }
+                });
+                if (lineaActual && lineaActual.jugador === 'jugador2') {
+                    dibujarLinea(lineaActual);
+                }
+                dibujarVivos('jugador2');
+                ctx.restore();
+                ctx.restore();
+            }
+            
+            if (esPantallaDividida) { 
+                ctx.save(); 
+                ctx.strokeStyle = '#ff4a5a'; 
+                ctx.lineWidth = 2; 
+                ctx.setLineDash([6, 6]); 
+                ctx.beginPath(); 
+                ctx.moveTo(0, canvas.height / 2); 
+                ctx.lineTo(canvas.width, canvas.height / 2); 
+                ctx.stroke(); 
+                ctx.restore(); 
+            }
+            
+            if (mostrarLupa && canvas.width > 0 && canvas.height > 0) { 
+                lupa.style.display = 'block'; 
+                lupa.style.left = (touchScreenX - 35) + 'px'; 
+                lupa.style.top = (touchScreenY - 90) + 'px'; 
+                ctxLupa.clearRect(0, 0, lupa.width, lupa.height); 
+                ctxLupa.drawImage(canvas, touchScreenX - 15, touchScreenY - 15, 30, 30, 0, 0, lupa.width, lupa.height); 
+            } else {
+                lupa.style.display = 'none'; 
+            }
+            
+            if (!enReplay) dibujarCursoresRemotos();
+            hueGlobal = (hueGlobal + 2) % 360;
+            requestAnimationFrame(bucleRender);
+        }
+
+        function toggleEstabilizador() {
+            usarEstabilizador = !usarEstabilizador;
+            const btn = document.getElementById('btn-estabilizador');
+            if (btn) {
+                if (usarEstabilizador) btn.classList.add('activo');
+                else btn.classList.remove('activo');
+            }
+        }
+
+        function toggleRejilla() {
+            mostrarRejilla = !mostrarRejilla;
+            const btn = document.getElementById('btn-rejilla');
+            if (btn) {
+                if (mostrarRejilla) btn.classList.add('activo');
+                else btn.classList.remove('activo');
+            }
+        }
+
+                function deshacer() { 
+            // Buscamos de atrás hacia adelante tu último trazo realizado
+            for (var i = lineas.length - 1; i >= 0; i--) {
+                if (lineas[i].jugador === miRol) {
+                    var keyFirebase = lineas[i].keyFirebase;
+                    if (keyFirebase) {
+                        // Lo eliminamos directamente de Firebase usando su identificador
+                        lineasRef.child(keyFirebase).remove();
+                    }
+                    break; // Salimos del ciclo para borrar únicamente una línea
+                }
+            }
+        }
+
+        
+        function limpiarLienzo() { 
+            if (confirm("¿Limpiar por completo tu obra artística?")) {
+                lineasRef.remove();
+            }
+        }
+        
+                        function descargarDibujo() { 
+            const link = document.createElement('a'); 
+            link.download = 'nuestro-arte-note20.png'; 
+            
+            const estadoRejillaOriginal = mostrarRejilla;
+            const estadoDivididoOriginal = esPantallaDividida;
+            
+            const panX1Orig = panX1; const panY1Orig = panY1; const zoom1Orig = escalaZoom1;
+            const panX2Orig = panX2; const panY2Orig = panY2; const zoom2Orig = escalaZoom2;
+            
+            // GUARDAR TAMAÑO ORIGINAL: Guardamos la resolución baja de la pantalla
+            const anchoOriginal = canvas.width;
+            const altoOriginal = canvas.height;
+            
+            // MULTIPLICADOR ULTRA-HD: Escalamos el lienzo 4 veces más grande para curvas perfectas
+            const multiplicadorHD = 4;
+            canvas.width = anchoOriginal * multiplicadorHD;
+            canvas.height = altoOriginal * multiplicadorHD;
+            
+            mostrarRejilla = false;
+            esPantallaDividida = false;
+            
+            panX1 = 0; panY1 = 0; escalaZoom1 = 1.0;
+            panX2 = 0; panY2 = 0; escalaZoom2 = 1.0;
+            
+            // Limpiar y aplicar fondo blanco en la resolución gigante
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.save(); 
+            
+            // Calcular los límites automáticos de todo lo que se ha dibujado
+            let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+            let tienePuntos = false;
+
+            lineas.forEach(function(l) {
+                l.puntos.forEach(function(p) {
+                    if (p.x < minX) minX = p.x;
+                    if (p.y < minY) minY = p.y;
+                    if (p.x > maxX) maxX = p.x;
+                    if (p.y > maxY) maxY = p.y;
+                    tienePuntos = true;
+                });
+            });
+
+            if (tienePuntos) {
+                const margen = 30 * multiplicadorHD; // El margen de respeto también se escala en HD
+                const anchoDibujo = maxX - minX;
+                const altoDibujo = maxY - minY;
+                
+                const escalaX = (canvas.width - margen * 2) / anchoDibujo;
+                const escalaY = (canvas.height - margen * 2) / altoDibujo;
+                let zoomAjustado = Math.min(escalaX, escalaY);
+                
+                // Centrar matemáticamente el dibujo en el nuevo espacio de alta resolución
+                const centroX = (canvas.width - anchoDibujo * zoomAjustado) / 2 - minX * zoomAjustado;
+                const centroY = (canvas.height - altoDibujo * zoomAjustado) / 2 - minY * zoomAjustado;
+                
+                ctx.translate(centroX, centroY);
+                ctx.scale(zoomAjustado, zoomAjustado);
+            }
+
+            // Redibujar las líneas (ahora se renderizan con 4 veces más densidad de píxeles)
+            capas(lineas).forEach(l => dibujarLinea(l));
+            ctx.restore();
+            
+            // Exportar imagen limpia en alta resolución
+            link.href = canvas.toDataURL('image/png'); 
+            link.click(); 
+            
+            // RESTAURAR RESOLUCIÓN ORIGINAL: Devolvemos el canvas a su tamaño de pantalla normal
+            canvas.width = anchoOriginal;
+            canvas.height = altoOriginal;
+            
+            mostrarRejilla = estadoRejillaOriginal;
+            esPantallaDividida = estadoDivididoOriginal;
+            
+            panX1 = panX1Orig; panY1 = panY1Orig; escalaZoom1 = zoom1Orig;
+            panX2 = panX2Orig; panY2 = panY2Orig; escalaZoom2 = zoom2Orig;
+        }
+
+
+
+        canvas.addEventListener('mousedown', empezarDibujo);
+        canvas.addEventListener('mouseup', terminarDibujo);
+        canvas.addEventListener('mousemove', dibujar);
+        canvas.addEventListener('mousemove', function(e) { if (!dibujando) broadcast(obtenerPosicionMundo(e)); });
+        canvas.addEventListener('mouseleave', terminarDibujo);
+        canvas.addEventListener('touchstart', empezarDibujo, { passive: false });
+        canvas.addEventListener('touchend', function(e) { e.preventDefault(); terminarDibujo(); }, { passive: false });
+        canvas.addEventListener('touchmove', dibujar, { passive: false });
+
+        construirMatrizColores();
+        requestAnimationFrame(bucleRender);
+        // ===== AVISOS (toast) =====
+function mostrarAviso(texto) {
+    const a = document.createElement('div');
+    a.className = 'aviso';
+    a.textContent = texto;
+    document.body.appendChild(a);
+    setTimeout(function() { a.remove(); }, 2600);
+}
+
+// ===== SALAS (interfaz) =====
+try { if (SALA) { localStorage.setItem('ultimaSala', SALA); localStorage.setItem('ultimoRol', miRol); } } catch (e) {}
+
+(function iniciarSala() {
+    const chip = document.getElementById('chip-sala');
+    if (chip) chip.textContent = SALA ? ('🏠 Sala ' + SALA + ' · ' + (miRol === 'jugador1' ? 'J1' : 'J2')) : '🏠 Sin sala';
+    if (!SALA) {
+        document.getElementById('lobby').style.display = 'flex';
+        let ultima = null, rolUlt = null;
+        try { ultima = localStorage.getItem('ultimaSala'); rolUlt = localStorage.getItem('ultimoRol'); } catch (e) {}
+        if (ultima) {
+            const b = document.getElementById('btn-volver-sala');
+            b.style.display = 'block';
+            b.textContent = '↩️ Volver a la sala ' + ultima;
+            b.onclick = function() {
+                location.href = location.href.split('?')[0] + '?sala=' + ultima + (rolUlt === 'jugador2' ? '&p=2' : '');
+            };
+        }
+    }
+})();
+
+function codigoAleatorio() {
+    const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+    let c = '';
+    for (let i = 0; i < 5; i++) c += abc[Math.floor(Math.random() * abc.length)];
+    return c;
+}
+function crearSala() {
+    location.href = location.href.split('?')[0] + '?sala=' + codigoAleatorio();
+}
+function unirseSala() {
+    const c = document.getElementById('input-sala').value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    if (!c) { mostrarAviso('Escribe el código de la sala'); return; }
+    location.href = location.href.split('?')[0] + '?sala=' + c + '&p=2';
+}
+function salirSala() {
+    location.href = location.href.split('?')[0];
+}
+function invitar() {
+    if (!SALA) return;
+    const url = location.href.split('?')[0] + '?sala=' + SALA + '&p=2';
+    if (navigator.share) {
+        navigator.share({ title: 'Dibujemos juntos', text: 'Entra a mi pizarra. Sala ' + SALA, url: url }).catch(function() {});
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(
+            function() { mostrarAviso('Enlace copiado ✅'); },
+            function() { mostrarAviso(url); }
+        );
+    } else {
+        mostrarAviso(url);
+    }
+}
+
+// ===== FIGURAS =====
+function dibujarFigura(l) {
+    const p = l.puntos;
+    if (!p || p.length < 2) return;
+    const a = p[0], b = p[p.length - 1];
+    ctx.beginPath();
+    if (l.modo === 'rect') {
+        ctx.rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y));
+    } else if (l.modo === 'circulo') {
+        const r = Math.hypot(b.x - a.x, b.y - a.y);
+        ctx.arc(a.x, a.y, Math.max(r, 0.01), 0, Math.PI * 2);
+    } else if (l.modo === 'flecha') {
+        const ang = Math.atan2(b.y - a.y, b.x - a.x);
+        const cab = Math.max(14, (l.grosor || 6) * 3.2);
+        const abre = Math.PI / 7;
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.lineTo(b.x - cab * Math.cos(ang - abre), b.y - cab * Math.sin(ang - abre));
+        ctx.moveTo(b.x, b.y);
+        ctx.lineTo(b.x - cab * Math.cos(ang + abre), b.y - cab * Math.sin(ang + abre));
+    }
+    ctx.stroke();
+}
+
+function figuraVacia(l) {
+    if (!MODOS_FIGURA.includes(l.modo)) return false;
+    const p = l.puntos;
+    if (!p || p.length < 2) return true;
+    return Math.hypot(p[p.length - 1].x - p[0].x, p[p.length - 1].y - p[0].y) < 2;
+}
+
+// ===== RELLENO (cubeta) =====
+// d: pixeles RGBA ya compuestos sobre blanco. Devuelve rectangulos [x0, x1, y0, y1] en pixeles.
+function calcularRectsRelleno(d, W, H, sx, sy, tol) {
+    const i0 = (sy * W + sx) * 4;
+    const sr = d[i0], sg = d[i0 + 1], sb = d[i0 + 2];
+    const vis = new Uint8Array(W * H);
+    const ok = function(x, y) {
+        const i = (y * W + x) * 4;
+        return Math.abs(d[i] - sr) + Math.abs(d[i + 1] - sg) + Math.abs(d[i + 2] - sb) <= tol;
+    };
+    const pila = [[sx, sy]];
+    const filas = [];
+    while (pila.length) {
+        const s = pila.pop();
+        const x = s[0], y = s[1];
+        if (vis[y * W + x] || !ok(x, y)) continue;
+        let x0 = x, x1 = x;
+        while (x0 > 0 && !vis[y * W + x0 - 1] && ok(x0 - 1, y)) x0--;
+        while (x1 < W - 1 && !vis[y * W + x1 + 1] && ok(x1 + 1, y)) x1++;
+        for (let i = x0; i <= x1; i++) vis[y * W + i] = 1;
+        filas.push([y, x0, x1]);
+        const vecinas = [y - 1, y + 1];
+        for (let v = 0; v < 2; v++) {
+            const ny = vecinas[v];
+            if (ny < 0 || ny >= H) continue;
+            let i = x0;
+            while (i <= x1) {
+                if (!vis[ny * W + i] && ok(i, ny)) {
+                    pila.push([i, ny]);
+                    while (i <= x1 && ok(i, ny)) i++;
+                } else {
+                    i++;
+                }
+            }
+        }
+    }
+    // Fusionar filas consecutivas con el mismo tramo horizontal
+    const grupos = new Map();
+    filas.forEach(function(f) {
+        const k = f[1] + '_' + f[2];
+        if (!grupos.has(k)) grupos.set(k, { x0: f[1], x1: f[2], ys: [] });
+        grupos.get(k).ys.push(f[0]);
+    });
+    const rects = [];
+    grupos.forEach(function(g) {
+        g.ys.sort(function(a, b) { return a - b; });
+        let ini = g.ys[0], prev = ini;
+        for (let j = 1; j < g.ys.length; j++) {
+            if (g.ys[j] === prev + 1) { prev = g.ys[j]; }
+            else { rects.push([g.x0, g.x1, ini, prev]); ini = g.ys[j]; prev = ini; }
+        }
+        rects.push([g.x0, g.x1, ini, prev]);
+    });
+    return rects;
+}
+
+let ultimoRelleno = 0;
+function rellenarEn(pos) {
+    const t = Date.now();
+    if (t - ultimoRelleno < 350) return;
+    ultimoRelleno = t;
+    const W = canvas.width, H = canvas.height;
+    const sx = Math.floor(pos.screenX), sy = Math.floor(pos.screenY);
+    if (sx < 0 || sy < 0 || sx >= W || sy >= H) return;
+
+    const d = ctx.getImageData(0, 0, W, H).data;
+    for (let i = 0; i < d.length; i += 4) {      // componer sobre blanco (el lienzo es transparente)
+        const a = d[i + 3];
+        if (a === 255) continue;
+        const k = a / 255;
+        d[i] = d[i] * k + 255 * (1 - k);
+        d[i + 1] = d[i + 1] * k + 255 * (1 - k);
+        d[i + 2] = d[i + 2] * k + 255 * (1 - k);
+        d[i + 3] = 255;
+    }
+    const rects = calcularRectsRelleno(d, W, H, sx, sy, 64);
+    if (!rects.length) return;
+
+    // pixeles de pantalla -> unidades del mundo (con 1px de margen para tapar el borde suavizado)
+    const cam = camaraDe(miRol);
+    const k = base * cam.z;
+    const fx = function(v) { return Math.round(v * 10) / 10; };
+    const cadena = rects.map(function(r) {
+        return [
+            fx((r[0] - 1 - offX - cam.px) / k),
+            fx((r[1] - r[0] + 3) / k),
+            fx((r[2] - 1 - offY - cam.py) / k),
+            fx((r[3] - r[2] + 3) / k)
+        ].join(',');
+    }).join(';');
+
+    const obj = {
+        id: Math.random().toString(36).substring(2, 9),
+        puntos: [{ x: pos.x, y: pos.y }],
+        color: colorActual,
+        grosor: 1,
+        modo: 'relleno',
+        jugador: miRol,
+        rects: cadena
+    };
+    lineas.push(obj);
+    lineasRef.push(obj);
+}
+
+function dibujarRelleno(l) {
+    if (!l.rects) return;
+    if (!l._r) l._r = l.rects.split(';').map(function(s) { return s.split(',').map(Number); });
+    ctx.save();
+    ctx.fillStyle = l.color;
+    for (let i = 0; i < l._r.length; i++) {
+        const r = l._r[i];
+        ctx.fillRect(r[0], r[2], r[1], r[3]);
+    }
+    ctx.restore();
+}
+
+// Los rellenos siempre van debajo de los trazos
+function capas(arr) {
+    return arr.filter(function(l) { return l.modo === 'relleno'; })
+        .concat(arr.filter(function(l) { return l.modo !== 'relleno'; }));
+}
+
+// ===== TIMELAPSE / VIDEO =====
+let enReplay = false, replayGrabando = false, replayLista = [], replayPesos = [], replayTotal = 0;
+let replayInicio = 0, replayDur = 1, replayGuardado = null, replayRec = null, replayBtn = null;
+
+function lineasVista() {
+    return capas(enReplay ? replayVisibles() : lineas);
+}
+
+function replayVisibles() {
+    const t = Math.min(1, (Date.now() - replayInicio) / replayDur);
+    const prog = t * replayTotal;
+    let acum = 0;
+    const out = [];
+    for (let i = 0; i < replayLista.length; i++) {
+        const l = replayLista[i], w = replayPesos[i];
+        if (prog >= acum + w) { out.push(l); acum += w; continue; }
+        if (prog > acum) {
+            const f = (prog - acum) / w, p = l.puntos;
+            let pts;
+            if (l.modo === 'regla' || MODOS_FIGURA.includes(l.modo)) {
+                const a = p[0], b = p[p.length - 1];
+                pts = [a, { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f }];
+            } else {
+                pts = p.slice(0, Math.max(1, Math.ceil(p.length * f)));
+            }
+            out.push(Object.assign({}, l, { puntos: pts }));
+        }
+        break;
+    }
+    return out;
+}
+
+function avanzarReplay() {
+    if (enReplay && Date.now() - replayInicio > replayDur + 1200) detenerReplay();
+}
+
+function setDividida(v) {
+    esPantallaDividida = v;
+    const b = document.getElementById('btn-dividido');
+    if (b) b.classList.toggle('activo', v);
+}
+
+function setCamara(rol, z, px, py) {
+    if (rol === 'jugador1') { escalaZoom1 = z; panX1 = px; panY1 = py; }
+    else { escalaZoom2 = z; panX2 = px; panY2 = py; }
+}
+
+function empezarGrabacion() {
+    const tipos = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
+    const tipo = tipos.find(function(t) { return MediaRecorder.isTypeSupported(t); });
+    const stream = canvas.captureStream(30);
+    const rec = tipo ? new MediaRecorder(stream, { mimeType: tipo, videoBitsPerSecond: 5000000 }) : new MediaRecorder(stream);
+    const trozos = [];
+    rec.ondataavailable = function(e) { if (e.data && e.data.size) trozos.push(e.data); };
+    rec.onstop = function() {
+        const blob = new Blob(trozos, { type: rec.mimeType || tipo || 'video/webm' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'timelapse.' + (blob.type.indexOf('mp4') >= 0 ? 'mp4' : 'webm');
+        a.click();
+        setTimeout(function() { URL.revokeObjectURL(a.href); }, 15000);
+        mostrarAviso('🎬 Video guardado');
+    };
+    rec.start(250);
+    replayRec = rec;
+}
+
+function iniciarReplay(grabar) {
+    if (enReplay) { detenerReplay(); return; }
+    const lista = lineas.filter(function(l) { return l.puntos && l.puntos.length; })
+        .sort(function(a, b) {
+            const ka = a.keyFirebase || '￿', kb = b.keyFirebase || '￿';
+            return ka < kb ? -1 : (ka > kb ? 1 : 0);
+        });
+    if (!lista.length) { mostrarAviso('Aún no hay dibujo para reproducir'); return; }
+    if (grabar && !(window.MediaRecorder && canvas.captureStream)) {
+        mostrarAviso('Tu navegador no puede grabar video'); return;
+    }
+
+    replayLista = lista;
+    replayPesos = lista.map(function(l) { return Math.min(Math.max(l.puntos.length, 2), 80); });
+    replayTotal = replayPesos.reduce(function(s, w) { return s + w; }, 0);
+    replayDur = Math.min(20000, Math.max(3000, replayTotal * 30));
+
+    replayGuardado = { cam: camaraDe(miRol), dividida: esPantallaDividida, w: canvas.width, h: canvas.height };
+
+    if (grabar) {   // el video se graba al doble de resolucion
+        canvas.width = replayGuardado.w * 2;
+        canvas.height = replayGuardado.h * 2;
+        ajustarBase();
+    }
+
+    // Encuadrar todo el dibujo
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    const trazos = lista.filter(function(l) { return l.modo !== 'relleno'; });
+    (trazos.length ? trazos : lista).forEach(function(l) {
+        const p = l.puntos;
+        const ext = (l.modo === 'circulo' && p.length > 1)
+            ? Math.hypot(p[p.length - 1].x - p[0].x, p[p.length - 1].y - p[0].y) : 0;
+        const pad = (l.grosor || 6) / 2 + ext;
+        p.forEach(function(q) {
+            minX = Math.min(minX, q.x - pad); maxX = Math.max(maxX, q.x + pad);
+            minY = Math.min(minY, q.y - pad); maxY = Math.max(maxY, q.y + pad);
+        });
+    });
+    const m = 24 * (grabar ? 2 : 1);
+    const bw = Math.max(maxX - minX, 20), bh = Math.max(maxY - minY, 20);
+    let z = Math.min((canvas.width - 2 * m) / (bw * base), (canvas.height - 2 * m) / (bh * base));
+    z = Math.max(0.25, Math.min(4, z));
+    const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    setCamara(miRol, z, canvas.width / 2 - offX - cx * base * z, canvas.height / 2 - offY - cy * base * z);
+    setDividida(false);
+
+    replayGrabando = !!grabar;
+    replayInicio = Date.now();
+    enReplay = true;
+    mostrarLupa = false;
+    dibujando = false;
+    lineaActual = null;
+
+    replayBtn = document.getElementById(grabar ? 'btn-video' : 'btn-timelapse');
+    replayBtn.dataset.txt = replayBtn.textContent;
+    replayBtn.textContent = '⏹ Detener';
+    replayBtn.classList.add('activo');
+
+    if (grabar) empezarGrabacion();
+}
+
+function detenerReplay() {
+    if (!enReplay) return;
+    enReplay = false;
+    if (replayRec) { try { replayRec.stop(); } catch (e) {} replayRec = null; }
+    const g = replayGuardado;
+    if (g) {
+        if (replayGrabando) { canvas.width = g.w; canvas.height = g.h; ajustarBase(); }
+        setCamara(miRol, g.cam.z, g.cam.px, g.cam.py);
+        setDividida(g.dividida);
+    }
+    replayGrabando = false;
+    if (replayBtn) {
+        replayBtn.textContent = replayBtn.dataset.txt || replayBtn.textContent;
+        replayBtn.classList.remove('activo');
+        replayBtn = null;
+    }
+}
+
+// ===== REACCIONES FLOTANTES =====
+const reaccionesRef = database.ref('reacciones');
+let reaccionesListas = false, ultimaReaccion = 0;
+
+function reaccionar(emoji) {
+    const t = Date.now();
+    if (t - ultimaReaccion < 250) return;
+    ultimaReaccion = t;
+    reaccionesRef.push({
+        emoji: emoji,
+        rol: miRol,
+        x: 8 + Math.random() * 80,
+        t: firebase.database.ServerValue.TIMESTAMP
+    });
+}
+
+function mostrarReaccion(r) {
+    const el = document.createElement('div');
+    el.className = 'reaccion';
+    el.textContent = String(r.emoji).slice(0, 8);
+    el.style.left = Math.max(4, Math.min(86, Number(r.x) || 50)) + '%';
+    el.style.fontSize = (26 + Math.random() * 14) + 'px';
+    el.style.animationDuration = (2.2 + Math.random() * 0.8) + 's';
+    const tag = document.createElement('span');
+    tag.className = 'reaccion-tag';
+    tag.textContent = (r.rol === 'jugador1') ? 'J1' : 'J2';
+    el.appendChild(tag);
+    contenedor.appendChild(el);
+    setTimeout(function() { el.remove(); }, 3300);
+}
+
+// Se ignoran las reacciones viejas que ya estaban guardadas al entrar
+reaccionesRef.limitToLast(20).on('child_added', function(snap) {
+    if (!reaccionesListas) return;
+    const r = snap.val();
+    if (!r || !r.emoji) return;
+    mostrarReaccion(r);
+    if (r.rol === miRol) {
+        setTimeout(function() { snap.ref.remove(); }, 6000);
+    } else if (navigator.vibrate) {
+        navigator.vibrate(25);
+    }
+});
+reaccionesRef.limitToLast(20).once('value', function() { reaccionesListas = true; });
+
+// ====== MOTOR DEL MODO PICTIONARY ======
+let modoJuegoActivo = false;
+let palabrasDiccionario = [
+    // Animales
+    "gato", "perro", "elefante", "jirafa", "tiburon", "mariposa", "leon", "pajaro", "tortuga", "conejo",
+    // Cosas / Objetos
+    "guitarra", "celular", "computadora", "llave", "reloj", "paraguas", "botella", "zapato", "silla", "lampara",
+    // Comida
+    "helado", "pizza", "hamburguesa", "manzana", "platano", "sushi", "pastel", "taco", "huevo", "queso",
+    // Lugares / Naturaleza
+    "casa", "playa", "montaña", "bosque", "castillo", "volcan", "rio", "isla", "iglesia", "escuela",
+    // Fantasía
+    "titan", "dragon", "fantasma", "alien", "astronauta", "robot", "pirata", "mago", "zombie", "unicornio",
+    // Acciones
+    "correr", "volar", "dormir", "cantar", "bailar", "llorar", "cocinar", "escribir", "saltar", "nadar"
+];
+
+function lanzarConfeti(contenedor) {
+    const colores = ['#ff4a5a', '#ffcc00', '#4cd964', '#5ac8fa', '#af52de', '#ff9500'];
+    for (let i = 0; i < 60; i++) {
+        const p = document.createElement('div');
+        p.className = 'confeti';
+        p.style.left = (Math.random() * 100) + 'vw';
+        p.style.background = colores[i % colores.length];
+        p.style.animationDuration = (1.4 + Math.random() * 1.6) + 's';
+        p.style.animationDelay = (Math.random() * 0.4) + 's';
+        contenedor.appendChild(p);
+    }
+}
+
+// Activar o desactivar el panel de juego
+function alternarModoJuego() {
+    modoJuegoActivo = !modoJuegoActivo;
+    const panel = document.getElementById('contenedor-juego');
+    const btn = document.getElementById('btn-modo-juego');
+    
+    if (modoJuegoActivo) {
+        panel.style.display = 'block';
+        btn.textContent = '❌ Salir del Juego';
+        btn.style.background = '#ff4444';
+        btn.style.color = 'white';
+        // Activar el estado global en Firebase
+        database.ref('partida_juego/activo').set(true);
+        configurarRolesJuego();
+    } else {
+        panel.style.display = 'none';
+        btn.textContent = '🎮 Jugar Pictionary';
+        btn.style.background = '#ffcc00';
+        btn.style.color = 'black';
+        database.ref('partida_juego/activo').set(false);
+    }
+}
+
+// Configurar qué ve cada jugador según su Rol
+function configurarRolesJuego() {
+    database.ref('partida_juego').once('value', (snapshot) => {
+        const datos = snapshot.val() || {};
+        let turnoActual = datos.turno || 'jugador1'; 
+        
+        const esMiTurnoDibujar = (miRol === turnoActual);
+        
+        document.getElementById('zona-dibujante').style.display = esMiTurnoDibujar ? 'block' : 'none';
+        document.getElementById('zona-adivinador').style.display = esMiTurnoDibujar ? 'none' : 'block';
+        
+        if (esMiTurnoDibujar) {
+            if (datos.palabra) {
+                document.getElementById('palabra-secreta-pantalla').textContent = datos.palabra.toUpperCase();
+            } else {
+                cambiarPalabraAlAzar();
+            }
+        }
+    });
+}
+
+// Seleccionar palabra aleatoria
+function cambiarPalabraAlAzar() {
+    const indice = Math.floor(Math.random() * palabrasDiccionario.length);
+    const nuevaPalabra = palabrasDiccionario[indice];
+    
+    database.ref('partida_juego/palabra').set(nuevaPalabra);
+    database.ref('partida_juego/estado').set('jugando');
+}
+
+// Verificar si el adivinador acertó
+        function verificarRespuesta() {
+            const intento = document.getElementById('input-adivinar').value.trim().toLowerCase();
+            if (!intento) return; // Evita enviar espacios vacíos
+            
+            database.ref('partida_juego/palabra').once('value', (snapshot) => {
+                const palabraCorrecta = snapshot.val();
+                if (intento === palabraCorrecta) {
+                    database.ref('partida_juego/estado').set('victoria');
+                    document.getElementById('input-adivinar').value = '';
+                } else {
+                    // Guardar intento fallido en Firebase para que el dibujante lo vea
+                    database.ref('partida_juego/intentos').push(intento);
+                    document.getElementById('input-adivinar').value = '';
+                }
+            });
+        }
+
+
+// Escuchar cambios de Firebase en tiempo real para coordinar las dos pantallas
+database.ref('partida_juego').on('value', (snapshot) => {
+    const datos = snapshot.val();
+    if (!datos) return;
+
+    // Sincronizar encendido/apagado del juego
+    if (datos.activo !== undefined) {
+        const panel = document.getElementById('contenedor-juego');
+        const btn = document.getElementById('btn-modo-juego');
+        modoJuegoActivo = datos.activo;
+        panel.style.display = modoJuegoActivo ? 'block' : 'none';
+        
+        if (modoJuegoActivo) {
+            btn.textContent = '❌ Salir del Juego';
+            btn.style.background = '#ff4444';
+            btn.style.color = 'white';
+            
+            // Re-evaluar paneles de roles en tiempo real
+            let turnoActual = datos.turno || 'jugador1';
+            const esMiTurnoDibujar = (miRol === turnoActual);
+            document.getElementById('zona-dibujante').style.display = esMiTurnoDibujar ? 'block' : 'none';
+            document.getElementById('zona-adivinador').style.display = esMiTurnoDibujar ? 'none' : 'block';
+            
+            if (esMiTurnoDibujar && datos.palabra) {
+                document.getElementById('palabra-secreta-pantalla').textContent = datos.palabra.toUpperCase();
+            }
+        } else {
+            btn.textContent = '🎮 Jugar Pictionary';
+            btn.style.background = '#ffcc00';
+            btn.style.color = 'black';
+        }
+    }
+
+    // Si alguien ganó, mostrar cartel de victoria gigante y alternar turnos
+    if (datos.estado === 'victoria') {
+        database.ref('partida_juego/estado').set('procesando'); // Evitar bucles
+
+        // Crear pantalla flotante de victoria armada en JS
+        const anuncio = document.createElement('div');
+        anuncio.innerHTML = `
+            <div style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.9); color: #ffcc00; display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 9999; font-family: sans-serif; text-align: center; padding: 20px; box-sizing: border-box;">
+                <h1 style="font-size: 38px; margin: 0; text-shadow: 0 0 10px #ffcc00;">🎉 ¡LO HICISTE! 🎉</h1>
+                <p style="color: white; font-size: 22px; margin: 15px 0;">Adivinaron la palabra: <span style="color: #00ffcc;">${datos.palabra.toUpperCase()}</span></p>
+                <p style="color: #aaaaaa; font-size: 16px;">Siguiente ronda en 3 segundos...</p>
+            </div>
+        `;
+        document.body.appendChild(anuncio);
+        lanzarConfeti(anuncio);
+
+                // Limpiar la pizarra automáticamente de forma silenciosa sin alertas molestas
+        lineasRef.remove();
+
+        // Esperar 3 segundos para limpiar el aviso y rotar el turno
+        setTimeout(() => {
+            anuncio.remove();
+            if (miRol === 'jugador1') {
+                let siguienteTurno = (datos.turno === 'jugador2') ? 'jugador1' : 'jugador2';
+                const indice = Math.floor(Math.random() * palabrasDiccionario.length);
+                const nuevaPalabra = palabrasDiccionario[indice];
+                
+                // Limpiamos también la lista de intentos fallidos de la ronda anterior
+                database.ref('partida_juego/intentos').remove();
+                
+                database.ref('partida_juego').update({
+                    turno: siguienteTurno,
+                    palabra: nuevaPalabra,
+                    estado: 'jugando'
+                });
+            }
+        }, 3000);
+
+    }
+});
+// Escuchar y mostrar los intentos fallidos de la ronda actual en la caja de control
+database.ref('partida_juego/intentos').on('value', (snapshot) => {
+    const listaTexto = document.getElementById('lista-intentos');
+    if (!snapshot.exists()) {
+        listaTexto.textContent = "Ninguno aún";
+        return;
+    }
+    
+    let palabrasFalladas = [];
+    snapshot.forEach((child) => {
+        palabrasFalladas.push(child.val().toUpperCase());
+    });
+    
+    // Muestra todas las palabras separadas por comas
+    listaTexto.textContent = palabrasFalladas.join(', ');
+});
+
+    </script>
+</body>
+</html>
+
+
+  
+        
